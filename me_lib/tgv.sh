@@ -11,7 +11,7 @@
 # <имя>-YYYYmmdd-HHMMSS.<ext>) или явный путь архива.
 #
 # Переменные окружения:
-#   GV_BIN    путь к gv (по умолчанию gvpack/gv из PATH, затем ~/.local/bin)
+#   GV_BIN    путь к gv (по умолчанию gv рядом со скриптом, затем из PATH, затем ~/.local/bin)
 #   GV_RATE   лимит скорости gv (например, 8M)
 #   GV_EXACT  =1 — точный размер (для tar — второй проход, для zip — двойное сжатие)
 #   GV_QUIET  =1 — без прогресса (gv -q)
@@ -39,7 +39,7 @@ usage() {
            его в приёмник (точный прогресс по размеру архива).
 
 Переменные:
-  GV_BIN    путь к gv (по умолчанию gvpack/gv из PATH, затем ~/.local/bin)
+  GV_BIN    путь к gv (по умолчанию gv рядом со скриптом, затем из PATH, затем ~/.local/bin)
   GV_RATE   лимит скорости gv (например, 8M)
   GV_EXACT  =1 — точный размер (tar: второй проход; zip: двойное сжатие)
   GV_QUIET  =1 — без прогресса (gv -q)
@@ -225,15 +225,24 @@ done
 # --- gv и общие аргументы --------------------------------------------------
 GV=${GV_BIN:-}
 if [ -z "$GV" ]; then
+    # Универсально: ищем gv рядом с самим скриптом (me_lib/gv), в т.ч. если
+    # скрипт запущен через симлинк из PATH.
+    SELF=$(readlink -f -- "$0" 2>/dev/null || printf '%s' "$0")
+    SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$SELF")" && pwd -P) || SELF_DIR=""
+    if [ -n "$SELF_DIR" ] && [ -x "$SELF_DIR/gv" ]; then
+        GV="$SELF_DIR/gv"
+    fi
+fi
+if [ -z "$GV" ] && command -v gv >/dev/null 2>&1; then
+    GV=$(command -v gv)
+fi
+if [ -z "$GV" ]; then
     for cand in "$HOME/.local/bin/gv" "$HOME/DEV/Gv/gv"; do
         if [ -x "$cand" ]; then
             GV=$cand
             break
         fi
     done
-fi
-if [ -z "$GV" ] && command -v gv >/dev/null 2>&1; then
-    GV=$(command -v gv)
 fi
 [ -n "$GV" ] || die "gv не найден: установи (make -C ~/DEV/Gv install) или задай GV_BIN"
 [ -x "$GV" ] || die "gv не исполняемый: $GV"

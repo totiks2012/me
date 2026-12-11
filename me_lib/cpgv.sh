@@ -11,7 +11,7 @@
 #   me cpgv SRC [SRC...] DEST
 #
 # Переменные окружения:
-#   GV_BIN    путь к gv (по умолчанию gvpack/gv из PATH, затем ~/.local/bin)
+#   GV_BIN    путь к gv (по умолчанию gv рядом со скриптом, затем из PATH, затем ~/.local/bin)
 #   GV_RATE   лимит скорости gv (например, 8M)
 #   GV_QUIET  =1 — без прогресса (gv -q)
 set -uo pipefail
@@ -32,7 +32,7 @@ usage() {
   • разреженные файлы и спецфайлы — cp -a без прогресса.
 
 Переменные:
-  GV_BIN    путь к gv (по умолчанию gvpack/gv из PATH, затем ~/.local/bin)
+  GV_BIN    путь к gv (по умолчанию gv рядом со скриптом, затем из PATH, затем ~/.local/bin)
   GV_RATE   лимит скорости gv (например, 8M)
   GV_QUIET  =1 — без прогресса (gv -q)
 EOF
@@ -85,15 +85,24 @@ done
 
 GV=${GV_BIN:-}
 if [ -z "$GV" ]; then
+    # Универсально: ищем gv рядом с самим скриптом (me_lib/gv), в т.ч. если
+    # скрипт запущен через симлинк из PATH.
+    SELF=$(readlink -f -- "$0" 2>/dev/null || printf '%s' "$0")
+    SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$SELF")" && pwd -P) || SELF_DIR=""
+    if [ -n "$SELF_DIR" ] && [ -x "$SELF_DIR/gv" ]; then
+        GV="$SELF_DIR/gv"
+    fi
+fi
+if [ -z "$GV" ] && command -v gv >/dev/null 2>&1; then
+    GV=$(command -v gv)
+fi
+if [ -z "$GV" ]; then
     for cand in "$HOME/.local/bin/gv" "$HOME/DEV/Gv/gv"; do
         if [ -x "$cand" ]; then
             GV=$cand
             break
         fi
     done
-fi
-if [ -z "$GV" ] && command -v gv >/dev/null 2>&1; then
-    GV=$(command -v gv)
 fi
 if [ -n "$GV" ] && [ ! -x "$GV" ]; then
     printf 'me cpgv: gv не исполняемый (%s) — копирую обычным cp -a (без прогресса)\n' "$GV" >&2
