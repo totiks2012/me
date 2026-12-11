@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #true_method
+#true_afm
 # itag.sh — Редактор метаданных аудиофайлов: fzf + micro + mutagen
 
 AUDIO_EXTS="*.mp3 *.flac"
@@ -139,23 +140,29 @@ find_audio() {
 }
 
 main() {
+    local selected=${1:-${AFM_SELECTED:-}}
     check_deps
 
-    local audio_list
-    audio_list=$(find_audio)
-    [ -z "$audio_list" ] && {
-        notify-send -i dialog-error -t 3000 "itag" "Аудиофайлы (*.mp3 *.flac) не найдены" 2>/dev/null
-        exit 1
-    }
+    if [ -z "$selected" ]; then
+        local audio_list
+        audio_list=$(find_audio)
+        [ -z "$audio_list" ] && {
+            notify-send -i dialog-error -t 3000 "itag" "Аудиофайлы (*.mp3 *.flac) не найдены" 2>/dev/null
+            exit 1
+        }
 
-    local selected
-    selected=$(echo "$audio_list" | fzf --reverse \
-        --header="Выберите файл для редактирования тегов (Esc — выход)" \
-        --preview="'$0' --preview {}" \
-        --preview-window='right:55%:wrap')
+        selected=$(echo "$audio_list" | fzf --reverse \
+            --header="Выберите файл для редактирования тегов (Esc — выход)" \
+            --preview="'$0' --preview {}" \
+            --preview-window='right:55%:wrap')
+    fi
 
     [ -z "$selected" ] && exit 0
-    [ ! -f "$selected" ] && exit 1
+    if [ ! -f "$selected" ]; then
+        printf 'itag: файл не найден или не является обычным файлом: %s\n' "$selected" >&2
+        notify-send -i dialog-error -t 3000 "itag" "Файл не найден: $selected" 2>/dev/null || true
+        exit 1
+    fi
 
     local tmpfile
     tmpfile=$(mktemp /tmp/itag_XXXXXX.txt)
